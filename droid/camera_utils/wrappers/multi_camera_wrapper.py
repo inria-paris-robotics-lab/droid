@@ -2,15 +2,24 @@ import os
 import random
 from collections import defaultdict
 
+import cv2
+
+from droid.camera_utils.camera_readers.realsense_camera import gather_realsense_cameras
 from droid.camera_utils.camera_readers.zed_camera import gather_zed_cameras
-from droid.camera_utils.info import get_camera_type
+from droid.camera_utils.info import camera_type_dict, get_camera_name, get_camera_type
 
 
 class MultiCameraWrapper:
     def __init__(self, camera_kwargs={}):
+        # OpenCV would use every CPU for each small conversion, which delays the commands for a robot on this computer
+        cv2.setNumThreads(1)
+
         # Open Cameras #
-        zed_cameras = gather_zed_cameras()
-        self.camera_dict = {cam.serial_number: cam for cam in zed_cameras}
+        cameras = gather_zed_cameras() + gather_realsense_cameras()
+        self.camera_dict = {cam.serial_number: cam for cam in cameras}
+        for cam_id in camera_type_dict:
+            if cam_id and cam_id not in self.camera_dict:
+                print(f"WARNING: {get_camera_name(cam_id)} ({cam_id}) is in parameters.py but is not connected")
 
         # Set Correct Parameters #
         for cam_id in self.camera_dict.keys():
@@ -60,12 +69,10 @@ class MultiCameraWrapper:
 
     ### Data Storing Functions ###
     def start_recording(self, recording_folderpath):
-        subdir = os.path.join(recording_folderpath, "SVO")
-        if not os.path.isdir(subdir):
-            os.makedirs(subdir)
         for cam in self.camera_dict.values():
-            filepath = os.path.join(subdir, cam.serial_number + ".svo")
-            cam.start_recording(filepath)
+            subdir = os.path.join(recording_folderpath, cam.recording_format.upper())
+            os.makedirs(subdir, exist_ok=True)
+            cam.start_recording(os.path.join(subdir, cam.serial_number + "." + cam.recording_format))
 
     def stop_recording(self):
         for cam in self.camera_dict.values():

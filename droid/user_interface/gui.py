@@ -1399,14 +1399,15 @@ class CalibrateCamera(tk.Frame):
     def update_camera_feed(self, i, w_coeff=1.0, h_coeff=1.0):
         while True:
             not_active = self.controller.curr_frame != self
-            not_ready = len(self.relevant_indices) != self.num_views
+            num_views = len(self.relevant_indices)  # 2 for stereo cameras, 1 for the others
+            not_ready = i >= num_views
             if not_active or not_ready:
                 time.sleep(0.05)
                 continue
 
             w, h = max(self.winfo_width(), 100), max(self.winfo_height(), 100)
-            img_w = int(w / self.num_views * w_coeff)
-            img_h = int(h / self.num_views * h_coeff)
+            img_w = int(w / num_views * w_coeff)
+            img_h = int(h / num_views * h_coeff)
             index = self.relevant_indices[i]
 
             self.controller.set_img(index, widget=self.image_boxes[i], width=img_w, height=img_h, use_camera_order=False)

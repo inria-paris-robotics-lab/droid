@@ -39,6 +39,8 @@ if sl is not None:
 
 
 class ZedCamera:
+    recording_format = "svo"
+
     def __init__(self, camera):
         # Save Parameters #
         self.serial_number = str(camera.serial_number)
