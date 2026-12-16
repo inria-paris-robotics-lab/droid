@@ -59,7 +59,9 @@ data/slow_motion/<date>/
 
 **If starting the robot times out** and a controller was already running, the robot server has restarted itself. Try again.
 
-**Not supported:** depth images, and everything that expects stereo images or SVO files, such as the released DROID policies and `scripts/postprocess.py`.
+**Not supported:** depth images, and everything that needs stereo images or SVO files, such as `scripts/evaluation/evaluate_policy.py` and `scripts/postprocess.py`.
+
+**Policies that use one image per camera**, such as π0.5-DROID from [openpi](https://github.com/Physical-Intelligence/openpi), do not need stereo. Their script has to look for images named `<serial>` instead of `<serial>_left`. We have not tested this yet.
 
 ## Code
 
