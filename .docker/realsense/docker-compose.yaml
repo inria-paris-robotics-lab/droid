@@ -1,0 +1,27 @@
+# RealSense cameras, separate from the robot server so that camera work never rebuilds or restarts it. See REALSENSE.md
+name: droid-cameras
+
+services:
+  cameras:
+    image: droid_realsense
+    build: .
+    init: true
+    # Leaves cores 0, 3 and 5 (with their twins 6, 9 and 11) of a NUC10 to the robot driver and the USB controllers,
+    # because the robot stops when its commands arrive a few milliseconds late
+    cpuset: "${CAMERA_CPUS:-1,2,4,7,8,10}"
+    working_dir: /workspace
+    environment:
+      PYTHONPATH: /workspace
+      PYTHONUNBUFFERED: 1
+      PYTHONDONTWRITEBYTECODE: 1
+    volumes:
+      - ../../:/workspace:ro
+      - ../../data:/workspace/data
+      - /dev:/dev
+    device_cgroup_rules: # Access to the cameras only, rather than `privileged`
+      - "c 81:* rmw" # Video devices
+      - "c 189:* rmw" # USB devices
+    ports:
+      - "127.0.0.1:8080:8080" # Not reachable from the network: use an SSH tunnel from other computers
+    entrypoint: ["python"]
+    command: ["scripts/visualizations/view_cameras.py", "--host", "0.0.0.0"]

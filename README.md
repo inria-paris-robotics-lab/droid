@@ -19,4 +19,6 @@ This guide has been used to set up 18 DROID robot platforms over the course of t
 2. [Software Installation and Setup](https://droid-dataset.github.io/droid/docs/software-setup)
 3. [Example Workflows to collect data or calibrate cameras](https://droid-dataset.github.io/droid/docs/example-workflows)
 
+To use RealSense cameras instead of ZEDs, see [REALSENSE.md](REALSENSE.md).
+
 If you encounter issues during setup, please raise them as issues in this github repo.
