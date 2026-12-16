@@ -38,6 +38,7 @@ dev = [
     "black[jupyter]",
     "ipython",
     "pre-commit",
+    "pytest",
     "ruff",
 ]
 postprocessing = [
@@ -68,6 +69,11 @@ line_length = 121
 skip = ["__init__.py"]
 filter_files = true
 py_version = "all"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-p no:cacheprovider"
+filterwarnings = ["error::pytest.PytestUnhandledThreadExceptionWarning"]
 
 [tool.setuptools.packages.find]
 where = ["."]

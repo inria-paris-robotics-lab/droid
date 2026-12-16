@@ -21,10 +21,14 @@ class MP4Reader:
 
         # Load Recording Timestamps #
         timestamp_filepath = filepath[:-4] + "_timestamps.json"
-        if not os.path.isfile(timestamp_filepath):
-            self._recording_timestamps = []
-        with open(timestamp_filepath, "r") as jsonFile:
-            self._recording_timestamps = json.load(jsonFile)
+        self._recording_timestamps = []
+        if os.path.isfile(timestamp_filepath):
+            with open(timestamp_filepath, "r") as jsonFile:
+                self._recording_timestamps = json.load(jsonFile)
+
+        # Stereo Pairs Are Stored Side By Side, Which Makes Them Over Twice As Wide As High #
+        width, height = self.get_frame_resolution()
+        self._is_stereo = width > 2 * height
 
     def set_reading_parameters(
         self,
@@ -43,14 +47,14 @@ class MP4Reader:
             return
 
     def get_frame_resolution(self):
-        width = self._mp4_reader.get(cv2.cv.CV_CAP_PROP_FRAME_WIDTH)
-        height = self._mp4_reader.get(cv2.cv.CV_CAP_PROP_FRAME_HEIGHT)
+        width = int(self._mp4_reader.get(cv2.CAP_PROP_FRAME_WIDTH))
+        height = int(self._mp4_reader.get(cv2.CAP_PROP_FRAME_HEIGHT))
         return (width, height)
 
     def get_frame_count(self):
         if self.skip_reading:
             return 0
-        frame_count = int(self._mp4_reader.get(cv2.cv.CV_CAP_PROP_FRAME_COUNT))
+        frame_count = int(self._mp4_reader.get(cv2.CAP_PROP_FRAME_COUNT))
         return frame_count
 
     def set_frame_index(self, index):
@@ -58,7 +62,7 @@ class MP4Reader:
             return
 
         if index < self._index:
-            self._mp4_reader.set(cv2.CAP_PROP_POS_FRAMES, index - 1)
+            self._mp4_reader.set(cv2.CAP_PROP_POS_FRAMES, index)
             self._index = index
 
         while self._index < index:
@@ -98,7 +102,7 @@ class MP4Reader:
         # Return Data #
         data_dict = {}
 
-        if self.concatenate_images:
+        if self.concatenate_images or not self._is_stereo:
             data_dict["image"] = {self.serial_number: self._process_frame(frame)}
         else:
             single_width = frame.shape[1] // 2
