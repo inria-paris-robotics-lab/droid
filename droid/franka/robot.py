@@ -7,6 +7,8 @@ import numpy as np
 import torch
 from polymetis import GripperInterface, RobotInterface
 
+from droid.franka.franka_hand import FrankaHand
+from droid.misc import parameters
 from droid.misc.parameters import sudo_password
 from droid.misc.subprocess_utils import run_terminal_command, run_threaded_command
 
@@ -37,6 +39,8 @@ class FrankaRobot:
         self._gripper = GripperInterface(ip_address="localhost")
         self._max_gripper_width = self._gripper.metadata.max_width
         self._ik_solver = RobotIKSolver()
+        uses_franka_hand = getattr(parameters, "gripper_type", None) == "franka_hand"
+        self._franka_hand = FrankaHand(self._gripper, self._max_gripper_width) if uses_franka_hand else None
         self._controller_not_loaded = False
 
     def kill_controller(self):
@@ -120,7 +124,11 @@ class FrankaRobot:
             command = gripper_delta + self.get_gripper_position()
 
         command = float(np.clip(command, 0, 1))
-        self._gripper.goto(width=self._max_gripper_width * (1 - command), speed=0.05, force=0.1, blocking=blocking)
+        width = self._max_gripper_width * (1 - command)
+        if self._franka_hand is not None:
+            self._franka_hand.move_to(width, blocking=blocking)
+        else:
+            self._gripper.goto(width=width, speed=0.05, force=0.1, blocking=blocking)
 
     def add_noise_to_joints(self, original_joints, cartesian_noise):
         original_joints = torch.Tensor(original_joints)
