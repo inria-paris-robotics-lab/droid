@@ -30,7 +30,7 @@ To use the cameras outside Docker, run `pip install -e ".[realsense]"`. DROID th
 
 > **This moves the arm.** Keep 30 cm around it clear and the emergency stop within reach. The gripper opens and closes first.
 
-Set `nuc_ip` and `robot_type` in `parameters.py`, start the robot server, and unfold the arm first if it is parked: below -2.75 rad, the robot driver pushes joint 4 back by itself. Then run:
+Set `nuc_ip` and `robot_type` in `parameters.py`, start the robot server (for a FR3v2, see [FR3V2.md](FR3V2.md)), and unfold the arm first if it is parked: below -2.75 rad, the robot driver pushes joint 4 back by itself. Then run:
 
 ```bash
 docker compose -f .docker/realsense/docker-compose.yaml stop
