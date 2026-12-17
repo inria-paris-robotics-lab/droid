@@ -1,0 +1,4 @@
+# Mounted when the containers start, so that passwords and recordings never end up in an image
+droid/misc/parameters.py
+data/
+cache/

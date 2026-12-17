@@ -13,12 +13,9 @@ if [ "$first_time" = "yes" ]; then
         echo "Great! Let's proceed with the setup."
 
         # ensure submodules are cloned
-        echo "Repulling all submodules."
-        read -p "Enter the user whose ssh credentials will be used: " USERNAME
-        eval "$(ssh-agent -s)"
-        ssh-add /home/$USERNAME/.ssh/id_ed25519
+        echo "Pulling the tested version of all submodules."
         ROOT_DIR="$(git rev-parse --show-toplevel)"
-        cd $ROOT_DIR && git submodule update --recursive --remote --init
+        cd $ROOT_DIR && git -c url."https://github.com/".insteadOf="git@github.com:" submodule update --init --recursive
 
         # install docker
         echo -e "\nInstall docker \n"
