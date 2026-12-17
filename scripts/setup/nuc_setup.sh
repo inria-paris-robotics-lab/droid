@@ -78,6 +78,10 @@ rm temp_env_vars.sh
 
 if [ "$ROBOT_TYPE" == "panda" ]; then
         export LIBFRANKA_VERSION=0.9.0
+elif [ "$ROBOT_TYPE" == "fr3v2" ]; then
+        # FR3 Arm v2 (system image >= 5.9) needs libfranka >= 0.18, built on Ubuntu 22.04
+        export LIBFRANKA_VERSION=0.21.3
+        export NUC_DOCKERFILE=Dockerfile.nuc_fr3v2
 else
         export LIBFRANKA_VERSION=0.10.0
 fi
@@ -91,7 +95,7 @@ if [ "$first_time" = "yes" ]; then
 
         DOCKER_COMPOSE_DIR="$ROOT_DIR/.docker/nuc"
         DOCKER_COMPOSE_FILE="$DOCKER_COMPOSE_DIR/docker-compose-nuc.yaml"
-        cd $DOCKER_COMPOSE_DIR && docker-compose -f $DOCKER_COMPOSE_FILE build
+        cd $DOCKER_COMPOSE_DIR && docker compose -f $DOCKER_COMPOSE_FILE build
 fi
 
 # find ethernet interface on device

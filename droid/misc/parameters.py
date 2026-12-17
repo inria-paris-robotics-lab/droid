@@ -6,8 +6,9 @@ nuc_ip = ""
 robot_ip = ""
 laptop_ip = ""
 sudo_password = ""
-robot_type = ""  # 'panda' or 'fr3'
+robot_type = ""  # 'panda', 'fr3' or 'fr3v2'
 robot_serial_number = ""
+gripper_type = "robotiq"  # 'robotiq' or 'franka_hand'
 
 # Camera ID's #
 hand_camera_id = ""

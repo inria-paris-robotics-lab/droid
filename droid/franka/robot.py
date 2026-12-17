@@ -8,8 +8,7 @@ import torch
 from polymetis import GripperInterface, RobotInterface
 
 from droid.franka.franka_hand import FrankaHand
-from droid.misc import parameters
-from droid.misc.parameters import sudo_password
+from droid.misc.parameters import gripper_type, robot_ip, sudo_password
 from droid.misc.subprocess_utils import run_terminal_command, run_threaded_command
 
 # UTILITY SPECIFIC IMPORTS
@@ -29,7 +28,7 @@ class FrankaRobot:
             "echo " + sudo_password + " | sudo -S " + "bash " + dir_path + "/launch_robot.sh"
         )
         self._gripper_process = run_terminal_command(
-            "echo " + sudo_password + " | sudo -S " + "bash " + dir_path + "/launch_gripper.sh"
+            "echo " + sudo_password + " | sudo -S " + "bash " + dir_path + "/launch_gripper.sh " + gripper_type + " " + robot_ip
         )
         self._server_launched = True
         time.sleep(5)
@@ -37,10 +36,17 @@ class FrankaRobot:
     def launch_robot(self):
         self._robot = RobotInterface(ip_address="localhost")
         self._gripper = GripperInterface(ip_address="localhost")
+        # franka_hand_client registers its metadata only after homing (~5s), retry until it is there
+        for _ in range(30):
+            if hasattr(self._gripper, "metadata"):
+                break
+            time.sleep(1)
+            self._gripper = GripperInterface(ip_address="localhost")
         self._max_gripper_width = self._gripper.metadata.max_width
         self._ik_solver = RobotIKSolver()
-        uses_franka_hand = getattr(parameters, "gripper_type", None) == "franka_hand"
-        self._franka_hand = FrankaHand(self._gripper, self._max_gripper_width) if uses_franka_hand else None
+        self._franka_hand = None
+        if gripper_type == "franka_hand":
+            self._franka_hand = FrankaHand(self._gripper, self._max_gripper_width)
         self._controller_not_loaded = False
 
     def kill_controller(self):

@@ -1,0 +1,88 @@
+# NUC control server for FR3 Arm v2 (system image >= 5.9 needs libfranka >= 0.18)
+# Same as Dockerfile.nuc but: Ubuntu 22.04 + official prebuilt libfranka .deb instead of build_libfranka.sh
+FROM ubuntu:jammy
+
+# build args
+ARG ROBOT_TYPE=${ROBOT_TYPE}
+ARG LIBFRANKA_VERSION=${LIBFRANKA_VERSION}
+ARG ROBOT_IP=${ROBOT_IP}
+ARG NUC_IP=${NUC_IP}
+ARG NUC_POLYMETIS_DIR=/app/droid/fairo/polymetis
+ARG NUC_ROBOT_CONFIG_DIR=/app/config/${ROBOT_TYPE}
+ARG NUC_POLYMETIS_CONFIG_DIR=${NUC_POLYMETIS_DIR}/polymetis/conf
+
+# runtime env vars
+ENV ROBOT_TYPE=${ROBOT_TYPE}
+ENV LIBFRANKA_VERSION=${LIBFRANKA_VERSION}
+ENV ROBOT_IP=${ROBOT_IP}
+ENV NUC_IP=${NUC_IP}
+ENV DEBIAN_FRONTEND=noninteractive
+
+# base system installations
+RUN apt-get update && \
+    apt-get install -y software-properties-common build-essential sudo git curl wget python3-pip libspdlog-dev \
+    libeigen3-dev lsb-release ffmpeg libsm6 libxext6 && \
+    apt-get upgrade -y
+
+# prebuilt libfranka (depends on system poco/fmt/eigen, pulled in by apt)
+RUN wget -q https://github.com/frankarobotics/libfranka/releases/download/${LIBFRANKA_VERSION}/libfranka_${LIBFRANKA_VERSION}_jammy_amd64.deb && \
+    apt-get install -y ./libfranka_${LIBFRANKA_VERSION}_jammy_amd64.deb && \
+    rm libfranka_${LIBFRANKA_VERSION}_jammy_amd64.deb
+
+# copy project code to container
+COPY . /app
+WORKDIR /app
+
+# install miniconda
+RUN wget \
+    https://repo.anaconda.com/miniconda/Miniconda3-latest-Linux-x86_64.sh \
+    && mkdir /root/.conda \
+    && bash Miniconda3-latest-Linux-x86_64.sh -b \
+    && rm -f Miniconda3-latest-Linux-x86_64.sh
+ENV PATH /root/miniconda3/bin:$PATH
+# recent conda refuses the "defaults" channels until their terms are accepted
+ENV CONDA_PLUGINS_AUTO_ACCEPT_TOS=yes
+
+# setup polymetis conda env
+WORKDIR ${NUC_POLYMETIS_DIR}
+RUN conda env create -f ./polymetis/environment.yml && \
+    conda run -n polymetis-local pip install -e ./polymetis
+SHELL ["conda", "run", "-n", "polymetis-local", "/bin/bash", "-c"]
+
+# build polymetis against the system libfranka
+# libfranka >= 0.14 headers need C++17 (std::optional), polymetis hardcodes c++14
+# gcc 11 no longer pulls <cstddef> in transitively (size_t in torch_server_ops.hpp)
+RUN sed -i 's/-std=c++14/-std=c++17/' ./polymetis/CMakeLists.txt && \
+    sed -i '1i #include <cstddef>' ./polymetis/torch_isolation/include/torch_server_ops.hpp && \
+    mkdir -p ./polymetis/build && \
+    cd ./polymetis/build && \
+    cmake .. -DCMAKE_BUILD_TYPE=Release -DBUILD_FRANKA=ON -DBUILD_TESTS=ON -DBUILD_DOCS=ON \
+        -DFranka_DIR=/usr/lib/cmake/Franka && \
+    make -j && \
+    ldd franka_panda_client | grep -E "franka|not found"
+
+# set polymetis config files
+WORKDIR /app
+RUN cp ${NUC_ROBOT_CONFIG_DIR}/franka_hardware.yaml ${NUC_POLYMETIS_CONFIG_DIR}/robot_client/franka_hardware.yaml && \
+    cp ${NUC_ROBOT_CONFIG_DIR}/franka_panda.yaml ${NUC_POLYMETIS_CONFIG_DIR}/robot_model/franka_panda.yaml
+
+# python environment setup
+RUN pip3 install -e . && \
+    pip3 install dm-robotics-moma==0.5.0 --no-deps && \
+    pip3 install dm-robotics-transformations==0.5.0 --no-deps && \
+    pip3 install dm-robotics-agentflow==0.5.0 --no-deps && \
+    pip3 install dm-robotics-geometry==0.5.0 --no-deps && \
+    pip3 install dm-robotics-manipulation==0.5.0 --no-deps && \
+    pip3 install dm-robotics-controllers==0.5.0 --no-deps
+
+# using miniconda instead of anaconda so overwrite sh scripts
+RUN find /app/droid/franka -type f -name "launch_*.sh" -exec sed -i 's/anaconda/miniconda/g' {} \;
+RUN find /app/scripts/server -type f -name "launch_server.sh" -exec sed -i 's/anaconda/miniconda/g' {} \;
+
+# set absolute paths
+RUN find /app/droid/franka -type f -name "launch_*.sh" -exec sed -i 's|~|/root|g' {} \;
+RUN find /app/scripts/server -type f -name "launch_server.sh" -exec sed -i 's|~|/root|g' {} \;
+
+# start the server
+RUN chmod +x /app/scripts/server/launch_server.sh
+ENTRYPOINT ["/app/scripts/server/launch_server.sh"]
